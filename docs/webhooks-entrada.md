@@ -413,6 +413,15 @@ Redis e o Redis cai, a requisição falha antes do handler. Para tirar o Redis
 também desse caminho, aponte `cache.limiter` para outro armazenamento (por
 exemplo, `database`).
 
+Mesmo com o `cache.limiter` trocado, o caminho ainda toca o **cache padrão**
+(`CACHE_STORE`): a cada boot da aplicação (no PHP-FPM, toda requisição), o
+`twstec/kit-foundation` lê nele as configurações editáveis pelo `/admin`
+(`SettingsManager`, aplicadas por cima do `.env`). Essa leitura tolera
+falha: com o cache padrão fora do ar, a requisição segue, mas **sem as
+sobreposições do `/admin`** (valem os valores do `.env`), e a tentativa de
+conexão conta no tempo da requisição. Para o Redis não entrar em nada desse
+caminho, o cache padrão também precisa estar em outro armazenamento.
+
 Pelo código, o mesmo com `mode: InboundMode::Authorization` (e `budgetMs:`)
 no `new InboundSource(...)` — ver a próxima seção.
 

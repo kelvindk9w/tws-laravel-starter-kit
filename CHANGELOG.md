@@ -48,7 +48,10 @@ segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
     autorização.
   - O limite por minuto e o limite de borda continuam no armazenamento do
     limitador (`cache.limiter`), como na fonte comum: para tirar o Redis
-    também desse caminho, aponte-o para outro armazenamento.
+    também desse caminho, aponte-o para outro armazenamento. O boot ainda lê
+    as configurações editáveis do `/admin` no cache padrão: a leitura tolera
+    falha (a requisição segue com os valores do `.env`), mas toca o Redis se
+    o cache padrão estiver nele.
   - Sem quebra: a fonte comum não muda (202/200, fila, deduplicação), e
     nada muda para quem não declara `mode`. A propriedade
     `InboundSource::$handler` passa a aceitar também um
