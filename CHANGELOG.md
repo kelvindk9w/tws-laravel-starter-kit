@@ -60,19 +60,45 @@ segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ### Segurança
 
 - **Correções de segurança publicadas entre 2026-11-21 e 2026-12-03** nos
-  `composer.lock` dos dois starters, cada pacote na versão corrigida da
-  mesma linha: Filament 5.12.4 (autorização de ação montada, atributos de
-  pivô ocultos, XSS e anexos do RichEditor, proteção contra injeção de
-  fórmula na exportação, entre outros), `laravel/framework` 13.45.0
-  (CVE-2026-142611, validação com chave de array vazia), `symfony/http-kernel`,
-  `symfony/http-foundation` e `symfony/html-sanitizer` 8.1.13,
-  `symfony/routing` e `symfony/mailer` 8.1.12 (URLs geradas para outro host,
-  `require_tls` e STARTTLS do mailer) e `league/csv` 9.29.1
-  (GHSA-m9j4-54gj-jvf8); o Livewire vai a 4.4.11 porque o Filament 5.12 pede.
-  Nos `package-lock.json` dos dois starters, o `ws` (dependência do
-  `@laravel/multiplex`, e no React também do Vitest) vai a 8.23.1
-  (GHSA-37g9-w4hg-h9qr, memória esgotada por respostas de pong sem limite).
-  Os requisitos diretos dos projetos não mudam.
+  `composer.lock` e `package-lock.json` dos dois starters, cada pacote na
+  versão corrigida da mesma linha. Os requisitos diretos dos projetos não
+  mudam.
+  - **Filament 5.12.4:** autorização de ação montada, atributos de pivô
+    ocultos, XSS e anexos do RichEditor, proteção contra injeção de fórmula
+    na exportação, entre outros. O Livewire vai a 4.4.11 porque o
+    Filament 5.12 pede.
+  - **`laravel/framework` 13.45.0:** CVE-2026-142611, validação contornada
+    com chave de array vazia.
+  - **`symfony/http-kernel` 8.1.13** (com o `symfony/http-foundation`
+    8.1.13, que ele passa a exigir): CVE-2026-133743. Enquanto um fragmento
+    inline era renderizado (`render()` do Twig, ou ESI sem cache de
+    gateway), a requisição principal vinda de `127.0.0.1` (proxy, terminador
+    TLS ou cache na mesma máquina, sem `trusted_proxies`) passava a confiar
+    nos cabeçalhos `X-Forwarded-*` e `Forwarded` do cliente, e `asset()` e
+    `absolute_url()` podiam gerar URLs para um host escolhido pelo atacante.
+    Correção incompleta anterior: CVE-2026-123339.
+  - **`symfony/html-sanitizer` 8.1.13:** CVE-2026-133756. A URL de um
+    `<meta http-equiv="refresh">` com o tempo precedido de tabulação vertical
+    ou de espaço Unicode escapava da conferência de hosts e esquemas
+    permitidos, e navegadores baseados no Chromium seguiam o
+    redirecionamento. Afeta quem permite `meta` com `http-equiv` e `content`
+    e sanitiza com `sanitizeFor('head', ...)`. Correção incompleta anterior:
+    CVE-2026-121373.
+  - **`symfony/routing` 8.1.12:** CVE-2026-133746 e CVE-2026-133754, URLs
+    geradas para outro host.
+  - **`symfony/mailer` 8.1.12:** CVE-2026-133751 (`require_tls` contornável
+    por um intermediário) e CVE-2026-133755 (resposta injetada por um
+    intermediário logo depois do STARTTLS).
+  - **`league/csv` 9.29.1:** GHSA-m9j4-54gj-jvf8, negação de serviço no
+    `CharsetConverter`.
+  - **`ws` 8.23.1** (dependência do `@laravel/multiplex` e, no React, também
+    do Vitest): GHSA-37g9-w4hg-h9qr, memória esgotada por respostas de pong
+    sem limite.
+
+  Nada nos starters renderiza fragmentos do Symfony nem sanitiza para o
+  `<head>` (o Filament usa `sanitize()`). As duas correções entram porque o
+  `composer audit` reprova e porque um projeto pode passar a usar esses
+  caminhos.
 
   **Projeto criado** (o `composer audit` e o `npm audit` apontam): a mesma
   atualização, com a restrição temporária de versão do próprio `composer
