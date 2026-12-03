@@ -6,6 +6,117 @@ segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Adicionado
+
+- **Modo autorização nos webhooks de entrada (`twstec/kit-webhooks`).** Para
+  o provedor que pergunta e espera a resposta (pede autorização antes de
+  seguir com uma operação), a fonte ganha `'mode' => 'authorization'` em
+  `webhooks.inbound_sources` (pelo código, `mode:
+  InboundMode::Authorization` no `new InboundSource(...)`). Antes do
+  handler, o kit faz exatamente o que faz na fonte comum, com as mesmas
+  recusas e o mesmo log redigido: fonte desconhecida (`404`) ou mal
+  configurada (`503`), allowlist de IP (`403`), tamanho do corpo (`413`),
+  limite por minuto (`429`), verificação sobre o corpo cru com rotação de
+  segredo e janela de tempo (`401`) e leitura do evento (`400`). Depois, no
+  lugar da deduplicação e da fila, o handler novo
+  (`Inbound\Contracts\InboundAuthorizationHandler::authorize`, que recebe o
+  mesmo `InboundEvent`) roda **na própria requisição**, e o código HTTP
+  (2xx, 4xx ou 5xx) e o corpo JSON que ele devolve
+  (`Inbound\AuthorizationResponse`) vão ao provedor sem interpretação.
+  - **Sem fila.** Exceção do handler — e resposta que o kit não consegue
+    enviar (código 1xx/3xx, corpo que não vira JSON) — vira `500` sem corpo
+    (nem mensagem nem classe, nem com `APP_DEBUG`); o log
+    (`webhooks.inbound.authorization_failed`) e o registro levam só a classe.
+  - **Deduplicar e devolver a mesma resposta para a mesma chamada é com o
+    handler**: o kit não guarda a resposta, e a chamada repetida chega de
+    novo ao handler, com o mesmo `id` e `attempt` maior. O
+    `examples/authorization-handler.php` mostra como (decisão gravada com
+    INSERT de conflito ignorado e devolvida a cada repetição, também sob
+    corrida).
+  - **Registro do recebimento sem o corpo** (`webhook_inbound_events`, nem
+    com `store_payload`): `processed` quando o handler respondeu, `failed`
+    com a classe da exceção; `attempts` conta as chamadas.
+  - **Orçamento de tempo:** o tempo do handler vai para o log
+    (`webhooks.inbound.authorized`, com `duration_ms` e `budget_ms`) e,
+    acima do orçamento, aviso (`webhooks.inbound.authorization_over_budget`);
+    nada é interrompido. `budget_ms` na fonte ou
+    `WEBHOOKS_INBOUND_AUTHORIZATION_BUDGET_MS` (padrão 2000).
+  - **Erro de configuração (`503`):** `mode` desconhecido, handler que não
+    implementa o contrato do modo, opção de fila (`tries`, `backoff`,
+    `queue`, `connection`, `store_payload: true`) numa fonte de autorização
+    e `budget_ms` numa fonte comum. O job da fila nunca chama um handler de
+    autorização.
+  - O limite por minuto e o limite de borda continuam no armazenamento do
+    limitador (`cache.limiter`), como na fonte comum: para tirar o Redis
+    também desse caminho, aponte-o para outro armazenamento. O boot ainda lê
+    as configurações editáveis do `/admin` no cache padrão: a leitura tolera
+    falha (a requisição segue com os valores do `.env`), mas toca o Redis se
+    o cache padrão estiver nele.
+  - Sem quebra: a fonte comum não muda (202/200, fila, deduplicação), e
+    nada muda para quem não declara `mode`. A propriedade
+    `InboundSource::$handler` passa a aceitar também um
+    `InboundAuthorizationHandler` (só no modo novo) e o construtor ganha
+    `mode` e `budgetMs` no fim, opcionais. Sem migration e nenhum arquivo
+    de starter para aplicar à mão. Ver
+    [webhooks de entrada](docs/webhooks-entrada.md#modo-autorização).
+
+### Segurança
+
+- **Correções de segurança publicadas entre 2026-11-21 e 2026-12-03** nos
+  `composer.lock` e `package-lock.json` dos dois starters, cada pacote na
+  versão corrigida da mesma linha. Os requisitos diretos dos projetos não
+  mudam.
+  - **Filament 5.12.4:** autorização de ação montada, atributos de pivô
+    ocultos, XSS e anexos do RichEditor, proteção contra injeção de fórmula
+    na exportação, entre outros. O Livewire vai a 4.4.11 porque o
+    Filament 5.12 pede.
+  - **`laravel/framework` 13.45.0:** CVE-2026-142611, validação contornada
+    com chave de array vazia.
+  - **`symfony/http-kernel` 8.1.13** (com o `symfony/http-foundation`
+    8.1.13, que ele passa a exigir): CVE-2026-133743. Enquanto um fragmento
+    inline era renderizado (`render()` do Twig, ou ESI sem cache de
+    gateway), a requisição principal vinda de `127.0.0.1` (proxy, terminador
+    TLS ou cache na mesma máquina, sem `trusted_proxies`) passava a confiar
+    nos cabeçalhos `X-Forwarded-*` e `Forwarded` do cliente, e `asset()` e
+    `absolute_url()` podiam gerar URLs para um host escolhido pelo atacante.
+    Correção incompleta anterior: CVE-2026-123339.
+  - **`symfony/html-sanitizer` 8.1.13:** CVE-2026-133756. A URL de um
+    `<meta http-equiv="refresh">` com o tempo precedido de tabulação vertical
+    ou de espaço Unicode escapava da conferência de hosts e esquemas
+    permitidos, e navegadores baseados no Chromium seguiam o
+    redirecionamento. Afeta quem permite `meta` com `http-equiv` e `content`
+    e sanitiza com `sanitizeFor('head', ...)`. Correção incompleta anterior:
+    CVE-2026-121373.
+  - **`symfony/routing` 8.1.12:** CVE-2026-133746 e CVE-2026-133754, URLs
+    geradas para outro host.
+  - **`symfony/mailer` 8.1.12:** CVE-2026-133751 (`require_tls` contornável
+    por um intermediário) e CVE-2026-133755 (resposta injetada por um
+    intermediário logo depois do STARTTLS).
+  - **`league/csv` 9.29.1:** GHSA-m9j4-54gj-jvf8, negação de serviço no
+    `CharsetConverter`.
+  - **`ws` 8.23.1** (dependência do `@laravel/multiplex` e, no React, também
+    do Vitest): GHSA-37g9-w4hg-h9qr, memória esgotada por respostas de pong
+    sem limite.
+
+  Nada nos starters renderiza fragmentos do Symfony nem sanitiza para o
+  `<head>` (o Filament usa `sanitize()`). As duas correções entram porque o
+  `composer audit` reprova e porque um projeto pode passar a usar esses
+  caminhos.
+
+  **Projeto criado** (o `composer audit` e o `npm audit` apontam): a mesma
+  atualização, com a restrição temporária de versão do próprio `composer
+  update` (não muda o `composer.json`):
+
+  ```bash
+  composer update 'filament/*' livewire/livewire laravel/framework 'symfony/http-kernel:8.1.*' 'symfony/http-foundation:8.1.*' 'symfony/html-sanitizer:8.1.*' 'symfony/routing:8.1.*' 'symfony/mailer:8.1.*' 'league/csv:9.29.*'
+  npm update ws
+  ```
+
+  Sem `--with-dependencies`: ele não sobe o Livewire quando ele é requisito
+  direto do projeto (e o Filament 5.12 pede o Livewire 4.4.9 ou mais, então
+  o `composer update` falha), e arrasta outros pacotes para linhas novas
+  (Symfony 8.2, `league/csv` 9.30).
+
 ## [2.6.0] — 2026-11-16
 
 Versão menor com **uma exceção de segurança declarada**, do tipo que a
