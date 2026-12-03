@@ -32,7 +32,7 @@ use Twstec\Kit\Webhooks\Inbound\Verifiers\VerifierFactory;
  * `InboundWebhookHandler` roda na fila) ou `authorization` (o handler
  * `InboundAuthorizationHandler` responde na própria requisição, com o
  * orçamento de tempo `budgetMs`). Handler que não implementa o contrato do
- * modo, opção de fila (`storePayload`, `tries`, `backoff`, `queue`,
+ * modo, opção de fila (`storePayload: true`, `tries`, `backoff`, `queue`,
  * `connection`) no modo `authorization` e `budgetMs` no modo `queue` são
  * erro de configuração (503 na rota) — nunca ignorados em silêncio.
  */

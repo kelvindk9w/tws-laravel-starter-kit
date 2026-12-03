@@ -127,8 +127,9 @@ Antes do handler, o kit faz o mesmo que na fonte comum (fonte, allowlist,
 tamanho, limite por minuto, verificação com rotação, leitura), com as
 mesmas recusas, e grava o registro do recebimento sem o corpo. Exceção do
 handler vira `500` sem detalhe. Opção de fila (`tries`, `backoff`, `queue`,
-`connection`, `store_payload`) numa fonte de autorização é erro de
-configuração (`503`). Para responder igual à mesma chamada, grave a decisão
+`connection` ou `store_payload: true`) numa fonte de autorização é erro de
+configuração (`503`); `store_payload: false` é aceito, porque o corpo já
+não é gravado nesse modo. Para responder igual à mesma chamada, grave a decisão
 e devolva a gravada — `examples/authorization-handler.php`.
 
 Exemplos de HMAC, Standard Webhooks e chave pública em
