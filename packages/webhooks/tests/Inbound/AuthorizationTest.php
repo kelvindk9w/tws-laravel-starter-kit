@@ -231,6 +231,31 @@ describe('antes do handler, as mesmas recusas da fonte comum', function (): void
         expect(RecordingAuthorizationHandler::$events)->toHaveCount(2);
     });
 
+    it('X-Forwarded-For forjado não move a comparação; com o proxy declarado confiável, vale o IP real', function (): void {
+        authorizationSource(['allowed_ips' => ['198.51.100.7']]);
+        $logs = captureLogs();
+        $headers = ['x-provedor-token' => INBOUND_TOKEN];
+        $viaProxy = ['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '198.51.100.7'];
+
+        // Sem proxy confiável, o cabeçalho é do cliente: não vale.
+        $forjado = postInbound('autorizacao', inboundBody('evt_px1'), $headers, $viaProxy);
+
+        expect($forjado->getStatusCode())->toBe(403)
+            ->and($forjado->getContent())->toBe('')
+            ->and(implode("\n", (array) $logs))->toContain('"reason":"ip_not_allowed"')
+            ->and(RecordingAuthorizationHandler::$events)->toBe([]);
+
+        // Com o proxy declarado confiável, vale o IP que ele repassa — e só
+        // ele: outro IP repassado continua fora.
+        config(['security.proxies.trusted' => ['10.0.0.0/8']]);
+
+        postInbound('autorizacao', inboundBody('evt_px2'), $headers, $viaProxy)->assertOk();
+        postInbound('autorizacao', inboundBody('evt_px3'), $headers, ['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '203.0.113.99'])->assertStatus(403);
+
+        expect(array_map(fn (InboundEvent $event): string => $event->id, RecordingAuthorizationHandler::$events))->toBe(['evt_px2'])
+            ->and(InboundWebhookEvent::query()->pluck('event_id')->all())->toBe(['evt_px2']);
+    });
+
     it('limite por minuto, por fonte e IP: além dele, 429 e o handler não roda', function (): void {
         authorizationSource(['rate_limit_per_minute' => 2]);
         $headers = ['x-provedor-token' => INBOUND_TOKEN];
