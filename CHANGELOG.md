@@ -69,9 +69,13 @@ segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
   `symfony/routing` e `symfony/mailer` 8.1.12 (URLs geradas para outro host,
   `require_tls` e STARTTLS do mailer) e `league/csv` 9.29.1
   (GHSA-m9j4-54gj-jvf8); o Livewire vai a 4.4.11 porque o Filament 5.12 pede.
+  Nos `package-lock.json` dos dois starters, o `ws` (dependência do
+  `@laravel/multiplex`, e no React também do Vitest) vai a 8.23.1
+  (GHSA-37g9-w4hg-h9qr, memória esgotada por respostas de pong sem limite).
   Os requisitos diretos dos projetos não mudam. Projeto criado: `composer
   update 'filament/*' laravel/framework 'symfony/*' league/csv
-  --with-dependencies` (o `composer audit` aponta).
+  --with-dependencies` e `npm update ws` (o `composer audit` e o `npm audit`
+  apontam).
 
 ## [2.6.0] — 2026-11-16
 
