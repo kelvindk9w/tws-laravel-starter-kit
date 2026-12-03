@@ -278,11 +278,11 @@ final class InboundReceiver
         } catch (Throwable $exception) {
             $elapsed = self::elapsedMs($started);
 
-            InboundWebhookEvent::query()->whereKey($stored->getKey())->update([
+            $this->settle($stored, [
                 'status' => InboundStatus::Failed->value,
                 'last_error' => mb_substr($exception::class, 0, 255),
                 'updated_at' => Carbon::now(),
-            ]);
+            ], $request, $source->name);
 
             // Só a classe: a mensagem pode levar dado do evento. A resposta
             // não leva nem a classe.
@@ -298,12 +298,12 @@ final class InboundReceiver
 
         $elapsed = self::elapsedMs($started);
 
-        InboundWebhookEvent::query()->whereKey($stored->getKey())->update([
+        $this->settle($stored, [
             'status' => InboundStatus::Processed->value,
             'processed_at' => Carbon::now(),
             'last_error' => null,
             'updated_at' => Carbon::now(),
-        ]);
+        ], $request, $source->name);
 
         $this->log('info', 'webhooks.inbound.authorized', $request, $source->name, [
             'event' => $stored->uuid,
@@ -315,6 +315,28 @@ final class InboundReceiver
         $this->budget($elapsed, $budget, $request, $source->name, $stored->uuid);
 
         return $response;
+    }
+
+    /**
+     * Conclui o registro do recebimento DEPOIS do handler (processed ou
+     * failed). A falha aqui não muda a resposta: a decisão já foi tomada e,
+     * pelo contrato, gravada pelo handler — trocá-la por um erro do framework
+     * faria o provedor tratar como falha uma operação já decidida. Vai só
+     * para o log, com a classe (a mensagem do banco pode trazer os valores
+     * da consulta); o registro fica em `processing`.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function settle(InboundWebhookEvent $stored, array $values, Request $request, string $source): void
+    {
+        try {
+            InboundWebhookEvent::query()->whereKey($stored->getKey())->update($values);
+        } catch (Throwable $exception) {
+            $this->log('error', 'webhooks.inbound.authorization_record_failed', $request, $source, [
+                'event' => $stored->uuid,
+                'exception' => $exception::class,
+            ]);
+        }
     }
 
     /**

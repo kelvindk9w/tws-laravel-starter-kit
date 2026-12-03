@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\QueryException;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -365,6 +366,79 @@ describe('exceção do handler', function (): void {
         'número que não vira JSON' => ['infinito', InvalidArgumentException::class],
         'texto fora do UTF-8' => ['utf8', InvalidArgumentException::class],
     ]);
+});
+
+/**
+ * Faz o banco recusar a gravação que conclui o registro do recebimento (a
+ * que leva `$status`), como um banco que caiu depois do handler. A mensagem
+ * do erro leva um marcador que não pode chegar ao log nem à resposta.
+ */
+function failInboundSettle(InboundStatus $status): void
+{
+    DB::beforeExecuting(function (string $query, array $bindings) use ($status): void {
+        if (str_starts_with(strtolower($query), 'update') && str_contains($query, 'webhook_inbound_events') && in_array($status->value, $bindings, true)) {
+            throw new QueryException(DB::getDefaultConnection(), $query, $bindings, new PDOException('MARCADOR-DO-BANCO conexão perdida'));
+        }
+    });
+}
+
+describe('o registro não grava depois do handler', function (): void {
+    it('o handler respondeu: a resposta dele vai ao provedor mesmo assim, e a falha vai para o log só com a classe', function (): void {
+        config(['app.debug' => true]);
+        $entries = captureLogEntries();
+        $logs = captureLogs();
+        failInboundSettle(InboundStatus::Processed);
+        RecordingAuthorizationHandler::$respond = fn (): AuthorizationResponse => new AuthorizationResponse(200, ['decision' => 'APPROVED', 'ref' => 'dec_0001']);
+
+        $response = postInbound('autorizacao', inboundBody('evt_grava'), ['x-provedor-token' => INBOUND_TOKEN]);
+
+        $record = InboundWebhookEvent::query()->sole();
+        $falhas = logEntriesNamed($entries, 'webhooks.inbound.authorization_record_failed');
+        $tudo = implode("\n", (array) $logs);
+
+        expect($response->getStatusCode())->toBe(200)
+            ->and($response->getContent())->toBe('{"decision":"APPROVED","ref":"dec_0001"}')
+            ->and(RecordingAuthorizationHandler::$events)->toHaveCount(1)
+            // A conclusão não gravou: o registro fica como estava na chamada.
+            ->and($record->status)->toBe(InboundStatus::Processing)
+            ->and($record->attempts)->toBe(1)
+            ->and($record->processed_at)->toBeNull()
+            ->and($falhas)->toHaveCount(1)
+            ->and($falhas[0]['level'])->toBe('error')
+            ->and($falhas[0]['context']['event'])->toBe($record->uuid)
+            ->and($falhas[0]['context']['exception'])->toBe(QueryException::class)
+            ->and(logEntriesNamed($entries, 'webhooks.inbound.authorized'))->toHaveCount(1)
+            ->and($tudo)->not->toContain('MARCADOR-DO-BANCO')
+            ->and($tudo)->not->toContain('MARCADOR-DO-CORPO-7f3a')
+            ->and($tudo)->not->toContain(INBOUND_TOKEN);
+    });
+
+    it('o handler falhou: continua 500 sem corpo, nem com APP_DEBUG, e as duas falhas vão para o log só com a classe', function (): void {
+        config(['app.debug' => true]);
+        $entries = captureLogEntries();
+        $logs = captureLogs();
+        failInboundSettle(InboundStatus::Failed);
+        RecordingAuthorizationHandler::$respond = function (): never {
+            throw new DomainException('MARCADOR-DA-EXCECAO');
+        };
+
+        $response = postInbound('autorizacao', inboundBody('evt_grava_falha'), ['x-provedor-token' => INBOUND_TOKEN]);
+
+        $record = InboundWebhookEvent::query()->sole();
+        $falhas = logEntriesNamed($entries, 'webhooks.inbound.authorization_record_failed');
+        $tudo = implode("\n", (array) $logs);
+
+        expect($response->getStatusCode())->toBe(500)
+            ->and($response->getContent())->toBe('')
+            ->and($record->status)->toBe(InboundStatus::Processing)
+            ->and($record->last_error)->toBeNull()
+            ->and($falhas)->toHaveCount(1)
+            ->and($falhas[0]['context']['exception'])->toBe(QueryException::class)
+            ->and(logEntriesNamed($entries, 'webhooks.inbound.authorization_failed')[0]['context']['exception'] ?? null)->toBe(DomainException::class)
+            ->and($tudo)->not->toContain('MARCADOR-DO-BANCO')
+            ->and($tudo)->not->toContain('MARCADOR-DA-EXCECAO')
+            ->and($tudo)->not->toContain('MARCADOR-DO-CORPO-7f3a');
+    });
 });
 
 describe('orçamento de tempo', function (): void {
