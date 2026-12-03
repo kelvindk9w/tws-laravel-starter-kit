@@ -1,6 +1,6 @@
 # Estado do kit e roteiro
 
-> Atualizado em 2026-11-16, para a versão **2.6.0**.
+> Atualizado em 2026-12-03, para a versão **2.7.0**.
 > Este documento diz onde o kit está, o que entrou na **2.0.0** e o que fica
 > para depois. O histórico detalhado de cada versão está no
 > [CHANGELOG](../CHANGELOG.md).
@@ -215,9 +215,8 @@ Os módulos novos entram como pacotes à parte, puxados por um projeto real:
   plugável, janela de tempo, deduplicação no banco e fila; ver
   [webhooks de entrada](webhooks-entrada.md). O **modo autorização** (o
   provedor pergunta e espera a resposta: o handler responde na própria
-  requisição, sem fila, depois das mesmas recusas) está em
-  `desenvolvimento`, para a próxima versão menor; ver
-  [modo autorização](webhooks-entrada.md#modo-autorização).
+  requisição, sem fila, depois das mesmas recusas) foi publicado na 2.7.0;
+  ver [modo autorização](webhooks-entrada.md#modo-autorização).
 - **Login de app pelo navegador (#76):** desktop, mobile e CLI entram pelo
   login web, com o segundo fator, e recebem um token (device flow).
 - **`tws:upgrade` que aplica sozinho** o que não foi personalizado (a 2.0.0

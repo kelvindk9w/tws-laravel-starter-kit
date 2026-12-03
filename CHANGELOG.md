@@ -6,6 +6,20 @@ segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [2.7.0] — 2026-12-03
+
+Versão menor, sem quebra: o modo autorização nos webhooks de entrada
+(`twstec/kit-webhooks`), para o provedor que pergunta e espera a resposta —
+depois das mesmas recusas da fonte comum, o handler responde na própria
+requisição, sem fila, e o código HTTP e o corpo JSON dele vão ao provedor —,
+e as correções de segurança publicadas entre 2026-11-21 e 2026-12-03 nos
+locks dos dois starters (Filament 5.12.4, `laravel/framework` 13.45.0,
+componentes do Symfony 8.1, `league/csv` 9.29.1 e `ws` 8.23.1). Nada muda
+para a fonte que não declara `mode`. Sem migration e nenhum arquivo de
+starter para aplicar à mão em projeto já criado; as correções de segurança
+chegam ao projeto pelo comando de "Segurança", abaixo (o `composer audit` e o
+`npm audit` apontam). Atualize todos os pacotes `twstec/*` juntos.
+
 ### Adicionado
 
 - **Modo autorização nos webhooks de entrada (`twstec/kit-webhooks`).** Para
@@ -3822,7 +3836,8 @@ e Filament 5 (super admin), testada contra PostgreSQL 18.
   ponta com Playwright, build das imagens de produção obrigatório para
   promover código.
 
-[Não publicado]: https://github.com/kelvindk9w/tws-laravel-starter-kit/compare/v2.6.0...desenvolvimento
+[Não publicado]: https://github.com/kelvindk9w/tws-laravel-starter-kit/compare/v2.7.0...desenvolvimento
+[2.7.0]: https://github.com/kelvindk9w/tws-laravel-starter-kit/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/kelvindk9w/tws-laravel-starter-kit/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/kelvindk9w/tws-laravel-starter-kit/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/kelvindk9w/tws-laravel-starter-kit/compare/v2.3.0...v2.4.0
