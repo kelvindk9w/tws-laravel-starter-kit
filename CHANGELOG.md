@@ -72,10 +72,21 @@ segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
   Nos `package-lock.json` dos dois starters, o `ws` (dependência do
   `@laravel/multiplex`, e no React também do Vitest) vai a 8.23.1
   (GHSA-37g9-w4hg-h9qr, memória esgotada por respostas de pong sem limite).
-  Os requisitos diretos dos projetos não mudam. Projeto criado: `composer
-  update 'filament/*' laravel/framework 'symfony/*' league/csv
-  --with-dependencies` e `npm update ws` (o `composer audit` e o `npm audit`
-  apontam).
+  Os requisitos diretos dos projetos não mudam.
+
+  **Projeto criado** (o `composer audit` e o `npm audit` apontam): a mesma
+  atualização, com a restrição temporária de versão do próprio `composer
+  update` (não muda o `composer.json`):
+
+  ```bash
+  composer update 'filament/*' livewire/livewire laravel/framework 'symfony/http-kernel:8.1.*' 'symfony/http-foundation:8.1.*' 'symfony/html-sanitizer:8.1.*' 'symfony/routing:8.1.*' 'symfony/mailer:8.1.*' 'league/csv:9.29.*'
+  npm update ws
+  ```
+
+  Sem `--with-dependencies`: ele não sobe o Livewire quando ele é requisito
+  direto do projeto (e o Filament 5.12 pede o Livewire 4.4.9 ou mais, então
+  o `composer update` falha), e arrasta outros pacotes para linhas novas
+  (Symfony 8.2, `league/csv` 9.30).
 
 ## [2.6.0] — 2026-11-16
 
