@@ -57,6 +57,22 @@ segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
     de starter para aplicar à mão. Ver
     [webhooks de entrada](docs/webhooks-entrada.md#modo-autorização).
 
+### Segurança
+
+- **Correções de segurança publicadas entre 2026-11-21 e 2026-12-03** nos
+  `composer.lock` dos dois starters, cada pacote na versão corrigida da
+  mesma linha: Filament 5.12.4 (autorização de ação montada, atributos de
+  pivô ocultos, XSS e anexos do RichEditor, proteção contra injeção de
+  fórmula na exportação, entre outros), `laravel/framework` 13.45.0
+  (CVE-2026-142611, validação com chave de array vazia), `symfony/http-kernel`,
+  `symfony/http-foundation` e `symfony/html-sanitizer` 8.1.13,
+  `symfony/routing` e `symfony/mailer` 8.1.12 (URLs geradas para outro host,
+  `require_tls` e STARTTLS do mailer) e `league/csv` 9.29.1
+  (GHSA-m9j4-54gj-jvf8); o Livewire vai a 4.4.11 porque o Filament 5.12 pede.
+  Os requisitos diretos dos projetos não mudam. Projeto criado: `composer
+  update 'filament/*' laravel/framework 'symfony/*' league/csv
+  --with-dependencies` (o `composer audit` aponta).
+
 ## [2.6.0] — 2026-11-16
 
 Versão menor com **uma exceção de segurança declarada**, do tipo que a
